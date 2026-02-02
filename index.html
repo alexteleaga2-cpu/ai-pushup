@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<title>AI Push-Up Challenge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: 'Arial', sans-serif;
+  background: linear-gradient(135deg, #111, #222);
+  color: white;
+  text-align: center;
+}
+h1 { margin-top: 10px; }
+video, canvas {
+  width: 100%;
+  max-width: 480px;
+  border-radius: 20px;
+}
+.card {
+  background: #1e1e1e;
+  margin: 10px auto;
+  padding: 15px;
+  border-radius: 20px;
+  max-width: 480px;
+}
+.score {
+  font-size: 2em;
+  color: #00ff88;
+}
+.level {
+  font-size: 1.2em;
+  color: #ffaa00;
+}
+button {
+  padding: 15px 30px;
+  border-radius: 30px;
+  border: none;
+  font-size: 1em;
+  background: #00ff88;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+<h1>💪 AI Push-Up Challenge</h1>
+
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas"></canvas>
+
+<div class="card">
+  <div class="score">Flotări: <span id="count">0</span></div>
+  <div class="level">Nivel: <span id="level">Începător</span></div>
+</div>
+
+<button onclick="start()">Start Camera</button>
+
+<script>
+let count = 0;
+let stage = "sus";
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+function getLevel(c) {
+  if (c < 10) return "Începător";
+  if (c < 30) return "Intermediar";
+  if (c < 60) return "Avansat";
+  return "Legendă 💪";
+}
+
+const pose = new Pose({
+  locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+});
+
+pose.setOptions({
+  modelComplexity: 1,
+  smoothLandmarks: true,
+  minDetectionConfidence: 0.5,
+  minTrackingConfidence: 0.5
+});
+
+pose.onResults(results => {
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(results.image,0,0,canvas.width,canvas.height);
+
+  if (results.poseLandmarks) {
+    const shoulder = results.poseLandmarks[11];
+    const elbow = results.poseLandmarks[13];
+    const wrist = results.poseLandmarks[15];
+
+    const angle = Math.abs(
+      Math.atan2(wrist.y - elbow.y, wrist.x - elbow.x) -
+      Math.atan2(shoulder.y - elbow.y, shoulder.x - elbow.x)
+    ) * 180 / Math.PI;
+
+    if (angle < 90) stage = "jos";
+    if (angle > 160 && stage === "jos") {
+      count++;
+      stage = "sus";
+      document.getElementById("count").innerText = count;
+      document.getElementById("level").innerText = getLevel(count);
+    }
+  }
+});
+
+function start() {
+  const camera = new Camera(video, {
+    onFrame: async () => {
+      await pose.send({image: video});
+    },
+    width: 480,
+    height: 640
+  });
+  camera.start();
+}
+</script>
+</body>
+</html>
